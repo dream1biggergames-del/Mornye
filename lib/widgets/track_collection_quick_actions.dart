@@ -20,6 +20,7 @@ import 'package:mornye/services/link/link_protocol.dart';
 import 'package:mornye/services/suggestion_outcomes.dart' show SuggestionAction;
 import 'package:mornye/controllers/clickable_metadata.dart';
 import 'package:mornye/controllers/local_playback.dart';
+import 'package:mornye/controllers/online_playback.dart';
 import 'package:mornye/utils/cover_art_utils.dart';
 import 'package:mornye/utils/desktop_platform.dart';
 import 'package:mornye/utils/service_track_link.dart';
@@ -299,6 +300,15 @@ List<List<ContextMenuAction>> trackOptionMenuGroups(
             }
           },
         ),
+      if (settings.playerMode == 'internal')
+        ContextMenuAction(
+          icon: Icons.play_circle_outline_rounded,
+          label: l10n.trackOptionStreamOnline,
+          kind: MenuKind.play,
+          onSelected: () async {
+            await playOnlineStream(root, ref, track, announceErrors: true);
+          },
+        ),
       ContextMenuAction(
         icon: downloaded ? Icons.check_rounded : Icons.download_outlined,
         label: l10n.dialogDownload,
@@ -548,6 +558,19 @@ class _TrackOptionsSheet extends ConsumerWidget {
                 label: l10n.trackMetadataPlay,
                 onPressed: () => _playLocal(context, ref),
               ),
+            if (ref.read(settingsProvider).playerMode == 'internal')
+              MornyeMenuAction(
+                icon: CupertinoIcons.play_circle,
+                label: l10n.trackOptionStreamOnline,
+                onPressed: () {
+                  final root = Navigator.of(
+                    context,
+                    rootNavigator: true,
+                  ).context;
+                  Navigator.pop(context);
+                  playOnlineStream(root, ref, track, announceErrors: true);
+                },
+              ),
             if (qualityVariantAction ==
                 QualityVariantMenuAction.downloadAnotherQuality)
               MornyeMenuAction(
@@ -632,6 +655,17 @@ class _TrackOptionsSheet extends ConsumerWidget {
             title: context.l10n.trackMetadataPlay,
             showChevron: false,
             onTap: () => _playLocal(context, ref),
+          ),
+        if (ref.read(settingsProvider).playerMode == 'internal')
+          SettingsItem(
+            icon: Icons.play_circle_outline_rounded,
+            title: context.l10n.trackOptionStreamOnline,
+            showChevron: false,
+            onTap: () {
+              final root = Navigator.of(context, rootNavigator: true).context;
+              Navigator.pop(context);
+              playOnlineStream(root, ref, track, announceErrors: true);
+            },
           ),
         SettingsItem(
           icon: Icons.download_outlined,

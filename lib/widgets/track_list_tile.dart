@@ -8,6 +8,8 @@ import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
 import 'package:mornye/controllers/clickable_metadata.dart';
 import 'package:mornye/controllers/local_playback.dart';
+import 'package:mornye/controllers/online_playback.dart';
+import 'package:mornye/providers/online_stream_settings_provider.dart';
 import 'package:mornye/theme/mornye_theme.dart';
 import 'package:mornye/utils/desktop_platform.dart';
 import 'package:mornye/utils/string_utils.dart' show formatClock;
@@ -216,11 +218,25 @@ class TrackListTile extends ConsumerWidget {
       return;
     }
 
+    if (ref.read(onlineStreamSettingsProvider).enabled &&
+        settings.playerMode == 'internal') {
+      if (!context.mounted) return;
+      if (await playOnlineStream(
+        context,
+        ref,
+        track,
+        queue: queue,
+        queueIndex: queueIndex,
+      )) {
+        return;
+      }
+    }
+
     download();
   }
 
   /// What a tap on the row does, for the desktop song table: offers another
-  /// quality, plays the local copy, or downloads [track].
+  /// quality, plays the local copy, streams online, or downloads [track].
   static Future<void> activate(
     BuildContext context,
     WidgetRef ref,
@@ -256,6 +272,19 @@ class TrackListTile extends ConsumerWidget {
       queueIndex: queueIndex,
     )) {
       return;
+    }
+    if (ref.read(onlineStreamSettingsProvider).enabled &&
+        settings.playerMode == 'internal') {
+      if (!context.mounted) return;
+      if (await playOnlineStream(
+        context,
+        ref,
+        track,
+        queue: queue,
+        queueIndex: queueIndex,
+      )) {
+        return;
+      }
     }
     onDownload();
   }

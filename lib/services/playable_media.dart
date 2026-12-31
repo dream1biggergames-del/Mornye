@@ -13,6 +13,9 @@ import 'package:mornye/utils/int_utils.dart';
 import 'package:mornye/utils/ios_container_paths.dart';
 import 'package:mornye/utils/string_utils.dart';
 
+/// URI scheme for catalog tracks streamed via the temporary cache.
+const String onlineStreamScheme = 'mornye-stream';
+
 class PlayableMedia {
   final String id;
   final String source;
@@ -105,8 +108,12 @@ class PlayableMedia {
       networkArtworkSource ?? (CoverStore.fetches(artUri) ? artUri : null);
 
   bool get isContentUri => source.startsWith('content://');
-  bool get isNetwork =>
-      const {'network', 'http', 'https'}.contains(Uri.tryParse(source)?.scheme);
+  bool get isNetwork => const {
+    'network',
+    'http',
+    'https',
+    onlineStreamScheme,
+  }.contains(Uri.tryParse(source)?.scheme);
 
   Map<String, dynamic> toJson() => {
     'id': id,

@@ -11522,5 +11522,19 @@
   "lockPlayerIdleSubtitle": "Играющая песня, пока компьютером никто не пользуется",
   "lockPlayerIdleShow": "Показывать, когда компьютер простаивает",
   "lockPlayerIdleShowSubtitle": "Пока песня играет в окне Mornye. Любое движение закрывает его.",
-  "lockPlayerIdleAfter": "Показывать через"
+  "lockPlayerIdleAfter": "Показывать через",
+  "trackOptionStreamOnline": "Слушать онлайн",
+  "sectionOnlineStreaming": "Онлайн-стриминг",
+  "onlineStreamingOnTap": "Слушать онлайн при нажатии",
+  "onlineStreamingOnTapSubtitle": "Воспроизводить треки через временный кэш вместо скачивания в медиатеку",
+  "onlineStreamCacheLimit": "Лимит кэша стриминга",
+  "onlineStreamClearCache": "Очистить кэш стриминга",
+  "onlineStreamCacheCleared": "Кэш стриминга очищен",
+  "onlineStreamCacheSize": "Занято: {size}",
+  "onlineStreamNoProvider": "Включите расширение для скачивания в разделе «Расширения», чтобы слушать онлайн",
+  "onlineStreamRequiresBuiltInPlayer": "Включите встроенный плеер в настройках воспроизведения для онлайн-стриминга",
+  "onlineStreamQuality": "Качество стриминга",
+  "onlineStreamQualityFast": "Быстрый старт (High / AAC / MP3)",
+  "onlineStreamQualityLossless": "Lossless (CD-качество)",
+  "onlineStreamQualitySame": "Как в настройках скачивания"
 }

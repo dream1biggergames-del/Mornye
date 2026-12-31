@@ -51,6 +51,7 @@ import 'package:mornye/services/media_kit_playback_deck.dart'
     show MediaKitFileException, MediaKitPlaybackDeck;
 import 'package:mornye/services/music_playback_deck.dart';
 import 'package:mornye/services/network_playback_cache.dart';
+import 'package:mornye/services/online_stream_cache.dart';
 import 'package:mornye/services/network_storage_service.dart'
     show subsonicSongIdFromPath;
 import 'package:mornye/services/playback_deck.dart';
@@ -2230,6 +2231,17 @@ class MusicPlayerHandler extends BaseAudioHandler
     if (isCueVirtualPath(media.source) ||
         _dependencies.sourceDeletionEvents.isDeleting(media.source)) {
       return null;
+    }
+    if (OnlineStreamCache.isOnlineStreamUri(media.source)) {
+      try {
+        return await OnlineStreamCache.instance.resolve(
+          media.source,
+          forPlayback: true,
+        );
+      } catch (error) {
+        _log.w('Online stream source could not be resolved: $error');
+        return null;
+      }
     }
     if (media.source.startsWith('network://')) {
       try {

@@ -21689,5 +21689,66 @@
   "lockPlayerIdleAfter": "Show after",
   "@lockPlayerIdleAfter": {
     "description": "Idle screen settings: how many minutes without mouse or keyboard before it shows"
+  },
+  "trackOptionStreamOnline": "Stream online",
+  "@trackOptionStreamOnline": {
+    "description": "Track option: play track online via temporary cache without saving to library"
+  },
+  "sectionOnlineStreaming": "Online streaming",
+  "@sectionOnlineStreaming": {
+    "description": "Playback settings section heading for temporary-cache online streaming"
+  },
+  "onlineStreamingOnTap": "Stream tracks on tap",
+  "@onlineStreamingOnTap": {
+    "description": "Switch label for streaming catalog tracks on tap instead of downloading"
+  },
+  "onlineStreamingOnTapSubtitle": "Play catalog tracks via temporary cache instead of downloading to your library",
+  "@onlineStreamingOnTapSubtitle": {
+    "description": "Switch description for streaming catalog tracks on tap"
+  },
+  "onlineStreamCacheLimit": "Stream cache limit",
+  "@onlineStreamCacheLimit": {
+    "description": "Setting label for maximum size of the temporary online stream cache"
+  },
+  "onlineStreamClearCache": "Clear stream cache",
+  "@onlineStreamClearCache": {
+    "description": "Action label to delete cached online stream audio files"
+  },
+  "onlineStreamCacheCleared": "Stream cache cleared",
+  "@onlineStreamCacheCleared": {
+    "description": "Snackbar shown after clearing the online stream cache"
+  },
+  "onlineStreamCacheSize": "{size} used",
+  "@onlineStreamCacheSize": {
+    "description": "Current disk usage of the online stream cache",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineStreamNoProvider": "Enable a download extension in Extensions to stream tracks online",
+  "@onlineStreamNoProvider": {
+    "description": "Snackbar shown when online streaming is triggered without an enabled download extension"
+  },
+  "onlineStreamRequiresBuiltInPlayer": "Switch to the built-in player in Playback settings to stream online",
+  "@onlineStreamRequiresBuiltInPlayer": {
+    "description": "Snackbar shown when online streaming is triggered while external player mode is selected"
+  },
+  "onlineStreamQuality": "Stream quality",
+  "@onlineStreamQuality": {
+    "description": "Setting label for audio quality used during online streaming"
+  },
+  "onlineStreamQualityFast": "Fast (High / AAC / MP3)",
+  "@onlineStreamQualityFast": {
+    "description": "Stream quality preset preferring fast-starting lossy formats"
+  },
+  "onlineStreamQualityLossless": "Lossless (CD quality)",
+  "@onlineStreamQualityLossless": {
+    "description": "Stream quality preset preferring standard lossless audio"
+  },
+  "onlineStreamQualitySame": "Same as download settings",
+  "@onlineStreamQualitySame": {
+    "description": "Stream quality preset using the global download quality setting"
   }
 }

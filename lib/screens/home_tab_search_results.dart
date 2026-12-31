@@ -555,6 +555,8 @@ extension _HomeTabSearchResultsUI on _HomeTabState {
         track: tracks[index],
         showDivider: showDivider,
         columns: columns,
+        queue: tracks,
+        queueIndex: index,
         onDownload: ({bool forceQualityPicker = false}) => _downloadTrack(
           indexes[index],
           forceQualityPicker: forceQualityPicker,

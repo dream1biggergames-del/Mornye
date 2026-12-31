@@ -19,6 +19,7 @@ import 'package:mornye/providers/explore_provider.dart';
 import 'package:mornye/providers/extension_auto_update_provider.dart';
 import 'package:mornye/providers/extension_provider.dart';
 import 'package:mornye/providers/lock_screen_lyrics_provider.dart';
+import 'package:mornye/controllers/online_playback.dart';
 import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/providers/network_upload_provider.dart';
 import 'package:mornye/providers/media_kinds_wiring.dart' show podcastFeedLink;
@@ -373,6 +374,7 @@ class _MainShellState extends ConsumerState<MainShell>
     WidgetsBinding.instance.addObserver(_backSwipe);
     // From the container: a widget's own listeners pause under a page.
     final container = ProviderScope.containerOf(context, listen: false);
+    bindOnlineStreamFetcher(container);
     if (isDesktopPlatform) {
       _iconProgress = container.listen(desktopIconProgressProvider, (_, _) {});
     }

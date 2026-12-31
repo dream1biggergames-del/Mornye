@@ -469,6 +469,8 @@ class _TrackItemWithStatus extends ConsumerWidget {
   final VoidCallback onSaveCover;
 
   final ProviderListenable<bool> history;
+  final List<Track>? queue;
+  final int queueIndex;
 
   /// Sets the album and length in columns before More, for a wide list of
   /// songs alone.
@@ -484,6 +486,8 @@ class _TrackItemWithStatus extends ConsumerWidget {
     required this.thumbnailSizesByExtensionId,
     required this.history,
     required this.onSaveCover,
+    this.queue,
+    this.queueIndex = 0,
     this.columns = false,
   });
 
@@ -558,6 +562,8 @@ class _TrackItemWithStatus extends ConsumerWidget {
               isInHistory: isInHistory,
               isInLocalLibrary: isInLocalLibrary,
               onDownload: onDownload,
+              queue: queue,
+              queueIndex: queueIndex,
             ),
             onLongPress: () =>
                 TrackCollectionQuickActions.showTrackOptionsSheet(
@@ -719,6 +725,8 @@ class _TrackItemWithStatus extends ConsumerWidget {
         isInHistory: isInHistory,
         isInLocalLibrary: isInLocalLibrary,
         onDownload: onDownload,
+        queue: queue,
+        queueIndex: queueIndex,
       ),
       onLongPress: () => TrackCollectionQuickActions.showTrackOptionsSheet(
         context,
@@ -838,6 +846,8 @@ class _TrackItemWithStatus extends ConsumerWidget {
     required bool isInHistory,
     required bool isInLocalLibrary,
     required void Function({bool forceQualityPicker}) onDownload,
+    List<Track>? queue,
+    int queueIndex = 0,
   }) async {
     if (isQueued) return;
 
@@ -851,7 +861,15 @@ class _TrackItemWithStatus extends ConsumerWidget {
         settings.allowQualityVariants || !settings.deduplicateDownloads;
 
     if (!allowExistingDownload && (isInHistory || isInLocalLibrary)) {
-      if (await playLocalIfAvailable(context, ref, track)) return;
+      if (await playLocalIfAvailable(
+        context,
+        ref,
+        track,
+        queue: queue,
+        queueIndex: queueIndex,
+      )) {
+        return;
+      }
     }
 
     if (!allowExistingDownload && isInLocalLibrary) {
@@ -882,6 +900,21 @@ class _TrackItemWithStatus extends ConsumerWidget {
           }
           return;
         }
+      }
+    }
+
+    if (!allowExistingDownload &&
+        ref.read(onlineStreamSettingsProvider).enabled &&
+        settings.playerMode == 'internal') {
+      if (!context.mounted) return;
+      if (await playOnlineStream(
+        context,
+        ref,
+        track,
+        queue: queue,
+        queueIndex: queueIndex,
+      )) {
+        return;
       }
     }
 

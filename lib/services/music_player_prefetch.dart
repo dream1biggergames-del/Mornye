@@ -2,16 +2,20 @@ part of 'music_player_service.dart';
 
 /// Keeps whole local copies of the network songs around the one playing:
 /// the next two in the order the queue plays, then the current one for
-/// replays. The copies download once the current song has played a few
-/// seconds, so they never compete with its start.
+/// replays. Network copies download once the current song has played a few
+/// seconds; online stream tracks start prefetching immediately up to three
+/// tracks ahead.
 class _MusicPrefetch {
   _MusicPrefetch(this.handler);
 
-  /// How far into a song its neighbours start downloading.
+  /// How far into a network song its neighbours start downloading.
   static const start = Duration(seconds: 3);
 
-  /// How many songs after the current one are kept.
+  /// How many songs after the current one are kept for network storage.
   static const ahead = 2;
+
+  /// How many songs after the current one are prefetched for online streams.
+  static const onlineAhead = 3;
 
   /// How long a song may take to arrive whole before it streams instead.
   static const wholeWithin = Duration(seconds: 60);
@@ -24,27 +28,31 @@ class _MusicPrefetch {
   NetworkPlaybackCache? get _cache => handler._dependencies.networkCache();
 
   void onPosition(Duration position) {
-    if (position < start || handler._disposed) return;
+    if (handler._disposed) return;
+    final isOnline =
+        handler._current != null &&
+        OnlineStreamCache.isOnlineStreamUri(handler._current!.source);
+    if (!isOnline && position < start) return;
     final key =
         '${handler._playRequestGeneration}:${handler._sessionQueueRevision}:'
         '${handler._index}:${handler._repeatMode.name}';
     if (key == _key) return;
     _key = key;
     final cache = _cache;
-    if (cache != null) unawaited(_update(cache, ++_revision));
+    unawaited(_update(cache, ++_revision));
   }
 
   /// The songs to keep, most needed first. Repeat all wraps to the start of
   /// the queue, except in shuffle mode, where the next pass opens with a
   /// random song.
-  List<PlayableMedia> _wanted() {
+  List<PlayableMedia> _wanted({int maxAhead = ahead}) {
     final media = handler._media;
     final index = handler._index;
     if (index < 0 || index >= media.length) return const [];
     final current = media[index];
     if (handler._repeatMode == AudioServiceRepeatMode.one) return [current];
     final next = <PlayableMedia>[];
-    for (var step = 1; step <= ahead && step < media.length; step++) {
+    for (var step = 1; step <= maxAhead && step < media.length; step++) {
       var i = index + step;
       if (i >= media.length) {
         if (handler._repeatMode != AudioServiceRepeatMode.all ||
@@ -58,21 +66,36 @@ class _MusicPrefetch {
     return [...next, current];
   }
 
-  Future<void> _update(NetworkPlaybackCache cache, int revision) async {
+  Future<void> _update(NetworkPlaybackCache? cache, int revision) async {
     final sources = <String>[];
-    for (final media in _wanted()) {
-      if (!media.source.startsWith('network://')) continue;
-      try {
-        // A saved offline copy plays in place of the server file.
-        if (await handler._dependencies.offlineCopy(media.source) != null) {
-          continue;
+    final onlineSources = <String>[];
+    final currentUri = handler._current?.source;
+
+    for (final media in _wanted(maxAhead: onlineAhead)) {
+      if (OnlineStreamCache.isOnlineStreamUri(media.source)) {
+        if (media.source != currentUri) {
+          onlineSources.add(media.source);
         }
-      } catch (_) {}
-      if (revision != _revision) return;
-      sources.add(media.source);
+      }
     }
+
+    if (cache != null) {
+      for (final media in _wanted(maxAhead: ahead)) {
+        if (!media.source.startsWith('network://')) continue;
+        try {
+          // A saved offline copy plays in place of the server file.
+          if (await handler._dependencies.offlineCopy(media.source) != null) {
+            continue;
+          }
+        } catch (_) {}
+        if (revision != _revision) return;
+        sources.add(media.source);
+      }
+    }
+
     if (revision != _revision || handler._disposed) return;
-    cache.want(sources);
+    cache?.want(sources);
+    OnlineStreamCache.instance.prefetch(onlineSources);
   }
 
   /// Whether the next song [media] has a whole copy within [within], waiting
@@ -127,7 +150,8 @@ class _MusicPrefetch {
     }
   }
 
-  bool owns(String path) => _cache?.owns(path) ?? false;
+  bool owns(String path) =>
+      (_cache?.owns(path) ?? false) || OnlineStreamCache.instance.owns(path);
 
   Future<void> invalidate(String source) async {
     if (!source.startsWith('network://')) return;
@@ -141,5 +165,6 @@ class _MusicPrefetch {
     _key = null;
     _revision++;
     _cache?.want(const <String>[]);
+    OnlineStreamCache.instance.cancelPrefetch();
   }
 }

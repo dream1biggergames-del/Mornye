@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:mornye/controllers/catalog_track_selection.dart';
+import 'package:mornye/controllers/online_playback.dart';
 import 'package:mornye/controllers/track_history_snapshot.dart';
 import 'package:mornye/widgets/desktop/context_menu.dart';
 import 'package:mornye/widgets/device_transfer_sheet.dart';
@@ -197,11 +198,24 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen>
     return legacyProviderIdFromResourceId(trackId);
   }
 
+  bool _didEagerPrefetch = false;
+
+  void _maybePrefetchFirst() {
+    if (_didEagerPrefetch || _tracks.isEmpty) return;
+    _didEagerPrefetch = true;
+    prefetchFirstOnlineTrack(ref, _tracks);
+  }
+
   @override
   void initState() {
     super.initState();
     _find.addListener(_findChanged);
     _fetchTracksIfNeeded();
+    if (_tracks.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybePrefetchFirst();
+      });
+    }
   }
 
   @override
@@ -282,6 +296,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen>
             : _resolvedHeaderVideoUrl;
         _isLoading = false;
       });
+      _maybePrefetchFirst();
     } catch (e) {
       if (!mounted) return;
       setState(() {

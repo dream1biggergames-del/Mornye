@@ -16,7 +16,11 @@ import 'package:mornye/models/settings.dart'
         maxPlayerCoverSize,
         minPlayerCoverSize,
         skipIntervalChoices;
+import 'package:mornye/controllers/online_playback.dart';
+import 'package:mornye/providers/extension_provider.dart';
 import 'package:mornye/providers/home_recommendations_provider.dart';
+import 'package:mornye/providers/online_stream_settings_provider.dart';
+import 'package:mornye/services/online_stream_cache.dart';
 import 'package:mornye/providers/music_player_provider.dart';
 import 'package:mornye/providers/settings_provider.dart';
 import 'package:mornye/providers/usb_output_provider.dart';
@@ -109,6 +113,11 @@ PlaybackSettingsSection playbackSectionFor(
   const controls = PlaybackSettingsSection.controls;
   const accounts = PlaybackSettingsSection.accounts;
   return <String, PlaybackSettingsSection>{
+        l10n.sectionOnlineStreaming: upNext,
+        l10n.onlineStreamingOnTap: upNext,
+        l10n.onlineStreamQuality: upNext,
+        l10n.onlineStreamCacheLimit: upNext,
+        l10n.onlineStreamClearCache: upNext,
         l10n.playbackSongChanges: upNext,
         l10n.gaplessPlayback: upNext,
         'AutoMix': upNext,
@@ -529,6 +538,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
         ],
       ),
       _autoMixSection(),
+      ..._onlineStreamingSlivers(),
       SliverToBoxAdapter(
         child: SettingsSectionHeader(title: context.l10n.autoplayFromLibrary),
       ),
@@ -649,6 +659,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
       switch (section) {
         PlaybackSettingsSection.sound => _soundSlivers(),
         PlaybackSettingsSection.upNext => [
+          ..._onlineStreamingSlivers(),
           ..._songChangeSlivers(),
           ..._upNextSlivers(),
         ],
@@ -1824,6 +1835,216 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage>
   void _openListeningStats() => Navigator.of(
     context,
   ).push(slidePageRoute<void>(page: const ListeningStatisticsScreen()));
+
+  List<Widget> _onlineStreamingSlivers() => settingsSectionSlivers(
+    title: context.l10n.sectionOnlineStreaming,
+    children: [
+      _onlineStreamingOnTapRow(),
+      _onlineStreamQualityRow(),
+      _onlineStreamCacheLimitRow(),
+      _onlineStreamClearCacheRow(),
+    ],
+  );
+
+  Future<void> _showOnlineStreamQualityPicker({
+    required String activeService,
+    required Extension? providerExt,
+    required String? currentQualityId,
+  }) async {
+    final options = providerExt?.qualityOptions ?? const <QualityOption>[];
+    final picked = await showAppBottomSheet<String>(
+      context: context,
+      title: context.l10n.onlineStreamQuality,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: SettingsGroup(
+          children: [
+            SettingsItem(
+              title: context.l10n.onlineStreamQualitySame,
+              selected: currentQualityId == null,
+              trailing: SettingsChoiceMark(selected: currentQualityId == null),
+              showDivider: options.isNotEmpty,
+              onTap: () => Navigator.pop(sheetContext, ''),
+            ),
+            for (final option in options)
+              SettingsItem(
+                title: option.label.trim().isNotEmpty
+                    ? option.label
+                    : option.id,
+                subtitle: option.description,
+                selected:
+                    currentQualityId != null &&
+                    currentQualityId.toLowerCase() == option.id.toLowerCase(),
+                trailing: SettingsChoiceMark(
+                  selected:
+                      currentQualityId != null &&
+                      currentQualityId.toLowerCase() == option.id.toLowerCase(),
+                ),
+                showDivider: option != options.last,
+                onTap: () => Navigator.pop(sheetContext, option.id),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted && activeService.isNotEmpty) {
+      await ref
+          .read(onlineStreamSettingsProvider.notifier)
+          .setQualityForProvider(
+            activeService,
+            picked.isEmpty ? null : picked,
+          );
+      syncOnlineStreamCacheQualityTag(
+        streamSettings: ref.read(onlineStreamSettingsProvider),
+        extensionState: ref.read(extensionProvider),
+        defaultService: ref.read(settingsProvider).defaultService,
+        defaultQuality: ref.read(settingsProvider).audioQuality,
+      );
+    }
+  }
+
+  Widget _onlineStreamQualityRow() {
+    final settings = ref.watch(settingsProvider);
+    final extensionState = ref.watch(extensionProvider);
+    final streamSettings = ref.watch(onlineStreamSettingsProvider);
+    final activeService = resolveEffectiveDownloadService(
+      settings.defaultService,
+      extensionState,
+    );
+    final providerExt = activeService.isEmpty
+        ? null
+        : extensionState.extensions
+              .where(
+                (e) =>
+                    e.enabled &&
+                    e.hasDownloadProvider &&
+                    e.id.toLowerCase() == activeService.toLowerCase(),
+              )
+              .firstOrNull;
+    final selectedId = activeService.isEmpty
+        ? null
+        : streamSettings.qualityForProvider(activeService);
+    final matchedOption = selectedId == null
+        ? null
+        : providerExt?.qualityOptions
+              .where((o) => o.id.toLowerCase() == selectedId.toLowerCase())
+              .firstOrNull;
+    final qualityLabel = selectedId == null
+        ? context.l10n.onlineStreamQualitySame
+        : (matchedOption != null && matchedOption.label.trim().isNotEmpty
+              ? matchedOption.label
+              : selectedId);
+    final providerName = providerExt?.displayName ?? activeService;
+    final subtitle = activeService.isEmpty
+        ? context.l10n.onlineStreamNoProvider
+        : '$providerName · $qualityLabel';
+
+    return SettingsItem(
+      icon: Icons.high_quality_outlined,
+      title: context.l10n.onlineStreamQuality,
+      subtitle: subtitle,
+      onTap: activeService.isEmpty
+          ? null
+          : () => _showOnlineStreamQualityPicker(
+              activeService: activeService,
+              providerExt: providerExt,
+              currentQualityId: selectedId,
+            ),
+    );
+  }
+
+  String _formatStreamCacheMb(int mb) =>
+      mb >= 1024 ? '${mb ~/ 1024} GB' : '$mb MB';
+
+  String _formatStreamCacheBytes(int bytes) {
+    if (bytes >= 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    }
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    if (bytes >= 1024) {
+      return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    }
+    return '$bytes B';
+  }
+
+  Widget _onlineStreamingOnTapRow() {
+    final streamSettings = ref.watch(onlineStreamSettingsProvider);
+    return SettingsSwitchItem(
+      icon: Icons.play_circle_outline_rounded,
+      title: context.l10n.onlineStreamingOnTap,
+      subtitle: context.l10n.onlineStreamingOnTapSubtitle,
+      value: streamSettings.enabled,
+      onChanged: (value) =>
+          ref.read(onlineStreamSettingsProvider.notifier).setEnabled(value),
+    );
+  }
+
+  Future<void> _showOnlineStreamCacheLimit(int currentMb) async {
+    final picked = await showAppBottomSheet<int>(
+      context: context,
+      title: context.l10n.onlineStreamCacheLimit,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: SettingsGroup(
+          children: [
+            for (final preset in onlineStreamCachePresetsMb)
+              SettingsItem(
+                title: _formatStreamCacheMb(preset),
+                selected: preset == currentMb,
+                trailing: SettingsChoiceMark(selected: preset == currentMb),
+                showDivider: preset != onlineStreamCachePresetsMb.last,
+                onTap: () => Navigator.pop(sheetContext, preset),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      await ref
+          .read(onlineStreamSettingsProvider.notifier)
+          .setMaxCacheMb(picked);
+    }
+  }
+
+  Widget _onlineStreamCacheLimitRow() {
+    final streamSettings = ref.watch(onlineStreamSettingsProvider);
+    return SettingsItem(
+      icon: Icons.storage_outlined,
+      title: context.l10n.onlineStreamCacheLimit,
+      subtitle: _formatStreamCacheMb(streamSettings.maxCacheMb),
+      onTap: () => _showOnlineStreamCacheLimit(streamSettings.maxCacheMb),
+    );
+  }
+
+  Widget _onlineStreamClearCacheRow() {
+    return FutureBuilder<int>(
+      future: OnlineStreamCache.instance.totalSizeBytes(),
+      builder: (context, snapshot) {
+        final sizeText = snapshot.hasData
+            ? context.l10n.onlineStreamCacheSize(
+                _formatStreamCacheBytes(snapshot.data!),
+              )
+            : null;
+        return SettingsItem(
+          icon: Icons.delete_sweep_outlined,
+          title: context.l10n.onlineStreamClearCache,
+          subtitle: sizeText,
+          showDivider: false,
+          onTap: () async {
+            await OnlineStreamCache.instance.clear();
+            if (!context.mounted) return;
+            setState(() {});
+            showAppSnackBar(
+              context,
+              content: Text(context.l10n.onlineStreamCacheCleared),
+            );
+          },
+        );
+      },
+    );
+  }
 
   Widget _listeningStatsRow() => SettingsItem(
     icon: Icons.insights_outlined,

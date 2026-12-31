@@ -187,6 +187,8 @@ extension _HomeTabSearchDesktopUI on _HomeTabState {
             isQueued: isQueued,
             isInHistory: ref.read(history(index)),
             isInLocalLibrary: isInLocalLibrary,
+            queue: tracks,
+            queueIndex: index,
             onDownload: ({bool forceQualityPicker = false}) => _downloadTrack(
               results.realTrackIndexes[index],
               forceQualityPicker: forceQualityPicker,

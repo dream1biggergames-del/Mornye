@@ -15,6 +15,7 @@ import 'package:mornye/utils/image_cache_utils.dart';
 import 'package:mornye/utils/string_utils.dart';
 import 'package:mornye/utils/cover_art_utils.dart';
 import 'package:mornye/controllers/clickable_metadata.dart';
+import 'package:mornye/controllers/online_playback.dart';
 import 'package:mornye/controllers/collapsing_header_scroll_mixin.dart';
 import 'package:mornye/controllers/selection_mode_mixin.dart';
 import 'package:mornye/controllers/catalog_track_selection.dart';
@@ -162,6 +163,16 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen>
   String get _albumName =>
       _knownName ?? (_isLoading ? '' : context.l10n.trackAlbum);
 
+  bool _didEagerPrefetch = false;
+
+  void _maybePrefetchFirst() {
+    if (_didEagerPrefetch) return;
+    final tracks = _tracks;
+    if (tracks == null || tracks.isEmpty) return;
+    _didEagerPrefetch = true;
+    prefetchFirstOnlineTrack(ref, tracks);
+  }
+
   void _recordAlbumAccess() {
     final name = _knownName;
     if (name == null) return;
@@ -203,6 +214,10 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen>
 
     if (_tracks == null || _tracks!.isEmpty) {
       _fetchTracks();
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybePrefetchFirst();
+      });
     }
     _recordAlbumAccess();
   }
@@ -340,6 +355,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen>
         _error = tracks.isEmpty ? context.l10n.errorNoTracksFound : null;
         _isLoading = false;
       });
+      _maybePrefetchFirst();
       if (waitingForName) _recordAlbumAccess();
     }
   }
